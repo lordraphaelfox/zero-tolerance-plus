@@ -41,7 +41,7 @@ linear (`unidasm -arch m68000` da ROM inteira, grep por `-$56ea,A6`) ou use `mdt
 | $FF802E | b | Controle (já invertido, 1 = apertado): bits 0-7 = cima, baixo, esq, dir, B, C, A, START | disassembly de $804 (lê $A10003 nas fases TH do 6 botões) |
 | $FF802F | b | Controle de 6 botões: bits 0-3 = Z, Y, X, MODE; bit 4 = 1 se o controle é de 6 botões (0 no de 3). O jogo original não usa | idem; único "leitor" em $1DE18 é dado, não código |
 | $FF8032 / $FF8033 | b / b | $FF802E / $FF802F do quadro anterior (copiado em $81C) | idem |
-| $FF86DC | w | Demo da abertura: 0 = jogo normal; ≠ 0 gravando/tocando (o $D36 troca o controle pelo gravado) | disassembly de $D36 |
+| $FF06DC | w | (-$7924, A6; antes anotado errado como $FF86DC) Demo da abertura: 0 = jogo normal; ≠ 0 gravando/tocando (o $D36 troca o controle pelo gravado) | disassembly de $D36 |
 | $FF0E04 | w | Ângulo do jogador, 0-$1FF; `$FF0E00/$FF0E02` = seno/cosseno da tabela $8124 | $DC7A |
 | $FF0E1A | w | Altura do jogador: > 0 no ar (pulo), < 0 agachado (aí $DC16 divide os alvos de andar e strafe por 2: agachado anda a 1/2); `$FF0E20` = velocidade do pulo (9 ao pular, -2 por quadro) | $DB58, $DBF4 |
 | $FF0E1C / $FF0E24 | w / w | Alvo da altura (-$10 = agachado, -$1C forçado por $FF0DE2) / quadros até levantar (30, -1 por quadro; no 0 zera o alvo) | $DB80, $DBE2 |
@@ -284,6 +284,40 @@ Achados do jogo que o co-op usa (o código e as variáveis novas estão comentad
   no 1º quadro de cada passagem, rolagem −2) quando a rolagem ≤ −28 (o Z chega aos 360 px do
   Wide); o recomeço zera a rolagem e o crédito some. `gerar_credito.py` gera `credito.inc`.
 
+## Steve Mode mais lento (item novo, 12/12/2026, `patch/lento.asm`)
+
+- `$DAB8` zera os três alvos (giro $FF0E80, andar $FF0E84, strafe $FF0E88) no começo de cada passo
+  (`$DAEE`); o clássico e o `Moderno` os gravam e os dois seguem em `$DBE2`, que suaviza. Agachado
+  (altura $FF0E1A < 0), `$DC16` divide andar e strafe por 2; o giro não muda.
+- `LentoAlvos` (gancho `hook` de 6 bytes em `$DBE2`, só o `cmpi`; o `bne` de `$DBE8` usa as flags
+  que a rotina refaz no fim): com o Steve Mode, giro ÷ 2, andar e strafe ÷ 3; clássico agachado
+  × 2/9 (com o ÷ 2 do jogo = 1/9; o moderno já pré-escala 2/3). Alvos medidos: 40/40/16 → 13/13/8,
+  agachado 4.
+
+## Aviso FLOOR CLEAR (item novo, 12/12/2026, `patch/limpo.asm`)
+
+- **Contagem de inimigos** `$57E0C`: objetos do andar -$58D6 ($FF272A) com flags `$14` + células do
+  mapa do andar com classe de inimigo ($29-$2B, $65-$6B) ainda não ativadas; teto 99; resultado em
+  -$58D2 ($FF272E), contador da caixa por `$1E00E` quando muda. Com 0 grava -$58D4 ($FF272C) = $E1
+  (`$57EAC`) e põe "ZERO ENEMIES REMAINING" ($1E7B8) na fila de avisos; com -$58D4 ≠ 0 não conta
+  mais. Chamada pelo laço a cada 64 quadros de lógica (`$1452`, `$FF0EB6 & $3F`), na troca de
+  andar (`$B900`) e na morte dos inimigos (`$14AD8`, `$15698`, `$18532`...).
+- `LimpoMarca` (gancho em `$57EAC`) liga o aviso por 300 VBlanks: `LIMPO_ATE` $FFFF92,
+  `LIMPO_ON` $FFFF94, `LIMPO_CONT` $FFFF96 (testes). Desenho no framebuffer, fonte 5×7 própria
+  (cópia do `GameOver.frase` do co-op): 1P por `LimpoUm` no `BlocoFim`, co-op por `LimpoMetade`
+  no começo do `AvisoEspera` (pula a metade que espera numa saída).
+- Cuidado: `move.w (sp)+,dN` mexe nas flags; para devolver Z de uma rotina, `movem.w`.
+
+## Avatar do parceiro em outro andar (correção, 12/12/2026)
+
+- O desenho dos objetos (`$132AE`) pula objeto cujo andar (+$32) não é o atual ($FF1029); a
+  contagem de inimigos faz o mesmo. O avatar nascia com o andar do início e não mudava: no
+  andar seguinte ninguém via o parceiro. `AtualizaAvatar` (coop.asm) grava $FF1029 em +$32 a cada
+  quadro. Achado: objeto do avatar lido no mdtest depois do elevador e disassembly de `$1329A`.
+- Mapas da parte 1 (RAM $FF7CD6 + andar × $400; classe = tabela $FF7BC6[byte]): elevadores por
+  classe, tratadores em $E420: $56/$52/$5A sobem ($E6FE), $55/$51/$59 descem ($E69E), $57/$53/$5B
+  os dois ($E75E), $54/$50/$58 a célula da porta ($E7D6); início do andar = classe $77.
+
 ## Diário
 
 - 2026-12-11: passo 0 (viabilidade do trava-fps). Ghidra importado e semeado com cobertura do
@@ -332,3 +366,4 @@ Achados do jogo que o co-op usa (o código e as variáveis novas estão comentad
   chão escuro com o PLUS na tela.
 - 2026-12-12 (16): crédito no rodapé. Fonte dos menus achada pela rotina de texto $C6AA4 e pelos
   tiles lidos da VRAM na tela de opções, procurados na ROM.
+- 2026-12-12 (17): Steve Mode mais lento, aviso FLOOR CLEAR e avatar no andar certo (seções acima).

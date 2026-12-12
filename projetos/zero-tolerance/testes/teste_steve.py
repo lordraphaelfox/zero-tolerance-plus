@@ -118,6 +118,7 @@ def cena_menu():
 def cena_dano():
     md = tc.novo()
     tc.entra_no_jogo(md)
+    steve(md, False)        # a busca do acerto anda na velocidade normal (lento.asm)
     md.run(60)
     rnd, f = random.Random(1), 0
     while True:
@@ -129,19 +130,29 @@ def cena_dano():
         f += n
         if md.r16(VIDA) < v0:
             break
-        assert f < 30000, "não levou dano"
+        assert f < 60000, "não levou dano"
     quedas = {}
-    for liga in (False, True):
-        md.load_state(st)
-        steve(md, liga)
-        v0 = md.r16(VIDA)
-        for i in range(n):
-            md.run(1, *a)
-            if md.r16(VIDA) < v0:
-                break
-        quedas[liga] = v0 - md.r16(VIDA)
-        if liga:
-            t = md.r16(STV_T)
+    # desligado acha o quadro do acerto; ligado repete o caminho desligado até 2 quadros antes
+    # e só então liga (com o Steve Mode o jogador anda mais devagar, lento.asm)
+    md.load_state(st)
+    steve(md, False)
+    v0 = md.r16(VIDA)
+    for k in range(n):
+        md.run(1, *a)
+        if md.r16(VIDA) < v0:
+            break
+    quedas[False] = v0 - md.r16(VIDA)
+    md.load_state(st)
+    steve(md, False)
+    v0 = md.r16(VIDA)
+    md.run(max(0, k - 2), *a)
+    steve(md, True)
+    for _ in range(8):
+        md.run(1, *a)
+        if md.r16(VIDA) < v0:
+            break
+    quedas[True] = v0 - md.r16(VIDA)
+    t = md.r16(STV_T)
     assert quedas[False] > 0, f"desligado não levou o mesmo acerto: {quedas}"
     assert quedas[True] == 2 * quedas[False], f"queda desligado/ligado {quedas}"
     assert t < 30, f"acerto não zerou a contagem ({t})"

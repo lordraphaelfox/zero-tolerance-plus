@@ -43,7 +43,7 @@ disassembly (`unidasm -arch m68000` of the whole ROM, grep for `-$56ea,A6`) or u
 | $FF802E | b | Controller (already inverted, 1 = pressed): bits 0-7 = up, down, left, right, B, C, A, START | disassembly of $804 (reads $A10003 in the TH phases of the 6-button pad) |
 | $FF802F | b | 6-button controller: bits 0-3 = Z, Y, X, MODE; bit 4 = 1 if the pad is 6-button (0 on 3-button). The original game does not use it | same; the only "reader" at $1DE18 is data, not code |
 | $FF8032 / $FF8033 | b / b | $FF802E / $FF802F of the previous frame (copied at $81C) | same |
-| $FF86DC | w | Intro demo: 0 = normal game; nonzero = recording/playing (the $D36 swaps the controller for the recorded one) | disassembly of $D36 |
+| $FF06DC | w | (-$7924, A6; earlier noted wrongly as $FF86DC) Intro demo: 0 = normal game; nonzero = recording/playing (the $D36 swaps the controller for the recorded one) | disassembly of $D36 |
 | $FF0E04 | w | Player angle, 0-$1FF; `$FF0E00/$FF0E02` = sine/cosine from table $8124 | $DC7A |
 | $FF0E1A | w | Player height: > 0 in the air (jump), < 0 crouched (then $DC16 divides the walk and strafe targets by 2: crouched walks at 1/2); `$FF0E20` = jump speed (9 on jumping, -2 per frame) | $DB58, $DBF4 |
 | $FF0E1C / $FF0E24 | w / w | Height target (-$10 = crouched, -$1C forced by $FF0DE2) / frames until standing (30, -1 per frame; at 0 clears the target) | $DB80, $DBE2 |
@@ -286,6 +286,40 @@ Game findings that co-op uses (the code and the new variables are commented in `
   on the 1st frame of each pass, scroll −2) when the scroll ≤ −28 (the Z reaches the 360 px of the
   Wide); the restart zeroes the scroll and the credit disappears. `gerar_credito.py` generates `credito.inc`.
 
+## Slower Steve Mode (new item, 2026-12-12, `patch/lento.asm`)
+
+- `$DAB8` zeroes the three targets (turn $FF0E80, walk $FF0E84, strafe $FF0E88) at the start of each step
+  (`$DAEE`); the classic scheme and `Moderno` write them and both go on to `$DBE2`, which smooths them.
+  Crouched (height $FF0E1A < 0), `$DC16` divides walk and strafe by 2; turning doesn't change.
+- `LentoAlvos` (6-byte `hook` at `$DBE2`, only the `cmpi`; the `bne` at `$DBE8` uses the flags the
+  routine redoes at the end): with Steve Mode, turn ÷ 2, walk and strafe ÷ 3; classic crouched
+  × 2/9 (with the game's ÷ 2 = 1/9; the modern scheme already pre-scales by 2/3). Measured targets:
+  40/40/16 → 13/13/8, crouched 4.
+
+## FLOOR CLEAR notice (new item, 2026-12-12, `patch/limpo.asm`)
+
+- **Enemy count** `$57E0C`: floor objects -$58D6 ($FF272A) with flags `$14` + floor map cells with an
+  enemy class ($29-$2B, $65-$6B) not yet activated; capped at 99; result in -$58D2 ($FF272E), box
+  counter through `$1E00E` when it changes. At 0 it writes -$58D4 ($FF272C) = $E1 (`$57EAC`) and puts
+  "ZERO ENEMIES REMAINING" ($1E7B8) in the notice queue; with -$58D4 ≠ 0 it stops counting. Called by
+  the loop every 64 logic frames (`$1452`, `$FF0EB6 & $3F`), on floor change (`$B900`) and when
+  enemies die (`$14AD8`, `$15698`, `$18532`...).
+- `LimpoMarca` (hook at `$57EAC`) turns the notice on for 300 VBlanks: `LIMPO_ATE` $FFFF92,
+  `LIMPO_ON` $FFFF94, `LIMPO_CONT` $FFFF96 (tests). Drawn in the framebuffer, own 5×7 font (copy of
+  co-op's `GameOver.frase`): 1P through `LimpoUm` in `BlocoFim`, co-op through `LimpoMetade` at the
+  start of `AvisoEspera` (skips the half waiting at an exit).
+- Careful: `move.w (sp)+,dN` changes the flags; to return Z from a routine, use `movem.w`.
+
+## Partner avatar on another floor (fix, 2026-12-12)
+
+- Object drawing (`$132AE`) skips any object whose floor (+$32) isn't the current one ($FF1029); the
+  enemy count does the same. The avatar was born with the starting floor and never changed: on the
+  next floor nobody saw the partner. `AtualizaAvatar` (coop.asm) writes $FF1029 into +$32 every
+  frame. Found by reading the avatar object in mdtest after the elevator and the disassembly of `$1329A`.
+- Part 1 maps (RAM $FF7CD6 + floor × $400; class = table $FF7BC6[byte]): elevators by class,
+  handlers at $E420: $56/$52/$5A go up ($E6FE), $55/$51/$59 go down ($E69E), $57/$53/$5B both
+  ($E75E), $54/$50/$58 the door cell ($E7D6); floor start = class $77.
+
 ## Log
 
 - 2026-12-11: step 0 (feasibility of the fps lock). Ghidra imported and seeded with coverage from
@@ -334,3 +368,4 @@ Game findings that co-op uses (the code and the new variables are commented in `
   dark floor with the PLUS on screen.
 - 2026-12-12 (16): credit in the footer. Menu font found through the text routine $C6AA4 and through the
   tiles read from VRAM on the options screen, searched for in the ROM.
+- 2026-12-12 (17): slower Steve Mode, FLOOR CLEAR notice and avatar on the right floor (sections above).

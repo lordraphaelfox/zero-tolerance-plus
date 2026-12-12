@@ -502,7 +502,105 @@ def cena_elevador():
     d = abs(md.r16(0xFF0DEC) - md.r16(POS2)) + abs(md.r16(0xFF0DEE) - md.r16(POS2 + 2))
     assert d <= 160, f"o 1 não veio junto (distância {d})"
     assert md.r16(ESP_DIR) == 0 and md.r16(ESP_DIR + 2) == 0, "espera ficou marcada"
-    return "1 espera no elevador com o aviso; o 2 chega e os dois vão ao andar 2 juntos"
+    # no andar novo cada um continua vendo o outro (o desenho pula objeto de outro andar, +$32)
+    for av in (AV1, AV2):
+        assert md.r8(md.r32(av) + 0x32) == 1, f"avatar ficou no andar {md.r8(md.r32(av) + 0x32)}"
+    md.run(60)                   # a chegada ao andar ainda está na tela
+    espera_p1(md)
+    st = md.save_state()
+    x, y = md.r16(0xFF0DEC), md.r16(0xFF0DEE)
+    vistos = 0
+    for dx, dy in ((400, 0), (0, 400), (-400, 0), (0, -400)):
+        md.load_state(st)
+        espera_p1(md)
+        poe(md, 2, x + dx, y + dy)
+        s0 = md.r16(0xFFFF3A)    # SPR_CONT: sprites desenhados (no andar novo só os avatares)
+        md.run(60)
+        vistos += (md.r16(0xFFFF3A) - s0) & 0xFFFF
+    assert vistos > 0, "no andar 2 nenhum avatar é desenhado"
+    return f"1 espera no elevador com o aviso; o 2 chega e os dois vão ao andar 2 juntos e se veem ({vistos} sprites)"
+
+
+MAPAS, CLASSE = 0xFF7CD6, 0xFF7BC6     # mapas dos andares na RAM (32x32, $400 cada) e byte -> classe
+
+
+def viagem(md, alvo):
+    """Os dois entram no elevador do andar 1 da parte 1 (sobe do 0, desce do 1) até o andar alvo."""
+    for _ in range(3):
+        espera_p1(md)
+        poe(md, 1, *ELEV)
+        md.run(360, "UP")
+        poe(md, 2, *ELEV)
+        for _ in range(30):
+            md.run(30, "2:UP")
+            espera_p1(md)
+            if md.r16(ANDAR) == alvo:
+                md.run(200)
+                return
+    raise AssertionError(f"o elevador não levou ao andar {alvo}")
+
+
+def se_veem(md):
+    """Sprites desenhados com o 2 a 1,5 célula do 1 em cada direção (o andar sem inimigos: só os avatares)."""
+    espera_p1(md)
+    andar = md.r16(ANDAR)
+    q, p = md.r16(0xFF24E8), md.r32(0xFF24EA)
+    avs = (md.r32(AV1), md.r32(AV2))
+    for _ in range(min(q, 64)):              # outros objetos do andar vão para um andar que não existe
+        if p not in avs and md.r8(p + 0x32) == andar:
+            md.w8(p + 0x32, 0x7F)
+        p = md.r32(p)
+    st = md.save_state()
+    x, y = md.r16(0xFF0DEC), md.r16(0xFF0DEE)
+    vistos = 0
+    for dx, dy in ((400, 0), (0, 400), (-400, 0), (0, -400)):
+        md.load_state(st)
+        espera_p1(md)
+        poe(md, 2, x + dx, y + dy)
+        s0 = md.r16(0xFFFF3A)                # SPR_CONT
+        md.run(60)
+        vistos += (md.r16(0xFFFF3A) - s0) & 0xFFFF
+    md.load_state(st)
+    return vistos
+
+
+def cena_andares():
+    """Os jogadores se veem em todos os andares da parte 1: 0 -> 1 -> 0 pelo elevador e, nos andares
+    2-7, trocando o andar pela RAM como o jogo faz ($B910: andar e ponteiro do mapa), cada um
+    levado ao início daquele andar (célula de classe $77), sem os inimigos."""
+    md = entra_coop()
+    md.run(60)
+    r = {}
+    for alvo in (1, 0):
+        viagem(md, alvo)
+        for av in (AV1, AV2):
+            assert md.r8(md.r32(av) + 0x32) == alvo, f"andar {alvo}: avatar no andar {md.r8(md.r32(av) + 0x32)}"
+        r[alvo] = se_veem(md)
+        assert r[alvo] > 0, f"andar {alvo} (elevador): não se veem"
+    cls = md.read(CLASSE, 256)
+    for f in range(2, 8):
+        espera_p1(md)
+        mapa = bytearray(md.read(MAPAS + f * 0x400, 0x400))
+        ini = [i for i, b in enumerate(mapa) if cls[b] == 0x77]
+        assert ini, f"andar {f} sem início"
+        chao = mapa[ini[0]]
+        for i, b in enumerate(mapa):         # inimigos ainda não ativados viram chão
+            if 0x29 <= cls[b] <= 0x2B or 0x65 <= cls[b] <= 0x6B:
+                mapa[i] = chao
+        md.write(MAPAS + f * 0x400, bytes(mapa))
+        md.w16(ANDAR, f)
+        md.write(0xFF1024, (MAPAS + f * 0x400).to_bytes(4, "big"))
+        md.w16(0xFF272A, f)                  # andar da contagem de inimigos (-$58D6)
+        cx, cy = ini[0] % 32, ini[0] // 32
+        poe(md, 1, cx * 256 + 128, cy * 256 + 128)
+        poe(md, 2, cx * 256 + 128, cy * 256 + 128)
+        md.run(120)
+        espera_p1(md)
+        for av in (AV1, AV2):
+            assert md.r8(md.r32(av) + 0x32) == f, f"andar {f}: avatar no andar {md.r8(md.r32(av) + 0x32)}"
+        r[f] = se_veem(md)
+        assert r[f] > 0, f"andar {f}: não se veem"
+    return "sprites dos avatares por andar: " + ", ".join(f"{k}: {v}" for k, v in sorted(r.items()))
 
 
 def cena_parte():
@@ -646,11 +744,12 @@ def cena_vida_1p():
     import random
     md = novo()
     entra_no_jogo(md)
+    md.w8(0xFF0014, md.r8(0xFF0014) & 0xFD)  # sem Steve Mode: o passeio ao acaso é o de sempre
     md.run(60)
     assert caixa_vida(md, VIDA_T1) == vida_esperada(md.r16(VIDA_W)), "caixa 99 errada no começo"
     rnd, f = random.Random(1), 0
     while md.r16(VIDA_W) >= 100:
-        assert f < 30000, "não levou dano"
+        assert f < 60000, "não levou dano"
         a = rnd.choice([("UP",), ("UP", "B"), ("LEFT",), ("RIGHT",), ("B",)])
         n = rnd.randint(10, 60)
         md.run(n, *a)
@@ -730,7 +829,7 @@ def cena_municao():
 CENAS = {"titulo": cena_titulo, "controle2": cena_controle2, "jogador2": cena_jogador2,
          "inimigos": cena_inimigos, "fogo_amigo": cena_fogo_amigo,
          "pausa": cena_pausa, "selecao": cena_selecao, "morte": cena_morte,
-         "fora": cena_fora, "elevador": cena_elevador, "parte": cena_parte, "ponto": cena_ponto, "aviso": cena_aviso, "ritmo": cena_ritmo,
+         "fora": cena_fora, "elevador": cena_elevador, "andares": cena_andares, "parte": cena_parte, "ponto": cena_ponto, "aviso": cena_aviso, "ritmo": cena_ritmo,
          "vida_1p": cena_vida_1p, "vida": cena_vida, "municao": cena_municao}
 
 

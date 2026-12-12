@@ -98,7 +98,7 @@ PAD             equ -$7FD2              ; (A6) = $FF802E: U D L R B C A START
 PAD6            equ -$7FD1              ; (A6) = $FF802F: Z Y X MODE (bits 0-3), bit 4 = é de 6 botões
 PAD_ANT         equ -$7FCE              ; (A6) = $FF8032: PAD do quadro anterior
 PAD6_ANT        equ -$7FCD
-DEMO_A6         equ -$7924              ; (A6) = $FF86DC: <> 0 gravando/tocando a demo
+DEMO_A6         equ -$7924              ; (A6) = $FF06DC: <> 0 gravando/tocando a demo
 J_ALTURA        equ -$71E6              ; $FF0E1A: > 0 no ar, < 0 agachado
 J_AGACHA        equ -$71E4              ; $FF0E1C: alvo da altura (-$10 = agachado)
 J_VPULO         equ -$71E0              ; $FF0E20: velocidade do pulo
@@ -326,5 +326,17 @@ TxtClassic:     dc.b "Classic        ",0
         ifndef  SEM_WIDE
         ifndef  SEM_SAT
         include "sat.asm"            ; item novo: lista de sprites no VBlank (pisca da munição)
+        endif
+        endif
+
+        ifndef  SEM_STEVE
+        ifndef  SEM_LENTO
+        include "lento.asm"          ; item novo: Steve Mode anda a 1/3 e gira a 1/2
+        endif
+        endif
+
+        if      TEM_COOP
+        ifndef  SEM_LIMPO
+        include "limpo.asm"          ; item novo: aviso FLOOR CLEAR / GO TO EXIT
         endif
         endif

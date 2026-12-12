@@ -352,6 +352,7 @@ AtualizaAvatar:
         move.l  a0,d0
         beq.s   .x
         andi.w  #~$C8,(4,a0)            ; a mira ($167B0) não escolhe o parceiro: sem fogo amigo
+        move.b  ($FF1029).l,($32,a0)    ; andar atual: o desenho ($132AE) pula objeto de outro andar
 .x:     movem.l (sp)+,d0-d7/a0-a5
         rts
 
@@ -411,6 +412,9 @@ BlocoFim:
         bne.s   .coop
         ifndef  SEM_STEVE
         jsr     (SteveQuadro).l         ; Steve Mode: regeneração e pistola (steve.asm)
+        endif
+        ifndef  SEM_LIMPO
+        jsr     (LimpoUm).l             ; FLOOR CLEAR / GO TO EXIT na vista larga (limpo.asm)
         endif
         jsr     ($E816).l
         jsr     ($ECE2).l
@@ -1524,6 +1528,9 @@ PuxaParceiro:
 
 ; metade d0: "WAITING FOR / PARTNER" por cima da vista se o jogador dela espera
 AvisoEspera:
+        ifndef  SEM_LIMPO
+        jsr     (LimpoMetade).l         ; FLOOR CLEAR / GO TO EXIT (limpo.asm)
+        endif
         movem.l d0-d2/a0,-(sp)
         lea     (ESP_DIR).l,a0
         move.w  d0,d1

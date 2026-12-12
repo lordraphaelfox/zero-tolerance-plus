@@ -71,6 +71,8 @@ def entra_no_jogo(md):
     # passo 2: o jogador anda em ritmo fixo (até 3 passos por quadro); aqui as
     # sequências são por passo, então 1 passo por quadro como no original
     md.write(JOG_UM, b"\x00\x01")
+    # Steve Mode (ligado de fábrica) muda as velocidades (lento.asm): aqui compara com o original
+    md.write(OPCOES, bytes([md.r8(OPCOES) & 0xFD]))
     md.run(300)  # overclock só pega depois de ~100 quadros; deixa o jogador parar
 
 
