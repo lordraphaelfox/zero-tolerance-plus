@@ -1,0 +1,25 @@
+# ROMs e saves: nunca versionar
+roms/*
+!roms/LEIA-ME.md
+*.bin
+*.gen
+*.smd
+*.md.zip
+*.32x
+*.sms
+*.zip
+*.7z
+*.srm
+*.state
+*.gs[0-9]
+# saem da ROM ao rodar os gerar_*.py
+projetos/zero-tolerance/patch/plus.inc
+projetos/zero-tolerance/patch/credito.inc
+# saída e ferramentas baixadas
+projetos/*/build/
+projetos/*/testes/saida/
+projetos/*/ghidra/
+ferramentas/bin/
+__pycache__/
+*.pyc
+.playwright-mcp/

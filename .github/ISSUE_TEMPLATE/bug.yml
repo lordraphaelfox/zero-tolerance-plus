@@ -1,0 +1,32 @@
+name: Bug / Defeito
+description: Something went wrong in the game / Algo deu errado no jogo
+labels: [bug]
+body:
+  - type: input
+    id: emulator
+    attributes:
+      label: Emulator and core / Emulador e núcleo
+      placeholder: RetroArch, Genesis Plus GX Wide
+    validations:
+      required: true
+  - type: input
+    id: stage
+    attributes:
+      label: Floor / Andar
+      placeholder: Office building, floor 1
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode / Modo
+      options: ["1 player", "2 players", "1 player, Steve Mode", "2 players, Steve Mode"]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / O que aconteceu?
+      description: A photo or a savestate helps. / Uma foto ou um savestate ajuda.
+    validations:
+      required: true
