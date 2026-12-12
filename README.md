@@ -2,7 +2,7 @@
 
 **English** | [Português](README.pt-BR.md)
 
-A mod for Zero Tolerance on the Mega Drive / Genesis, with split-screen co-op, widescreen, modern controls and enemies that keep the same pace at any CPU speed. Version 0.6 beta.
+A mod for Zero Tolerance on the Mega Drive / Genesis, with split-screen co-op, widescreen, modern controls and enemies that keep the same pace at any CPU speed. Version 0.8 beta.
 
 ![Title screen with PLUS after TOLERANCE](imagens/abertura.png)
 
@@ -28,7 +28,7 @@ This is my second mod. The first one was [Urban Strike Plus](https://github.com/
 - **2 players in split screen.** Each player gets half of the wide screen, with their own view, map, panel and character. Enemies chase whoever is closest.
 - **Modern controls.** Left and right strafe, X and Z turn, Y crouches, MODE jumps. The original controls are still in the options.
 - **Weapon switching both ways.** C switches one way, as in the original, and A switches the other way.
-- **Steve Mode.** Damage without a vest counts double. Your health refills after 5 seconds without getting hit, the way it does in modern shooters. The handgun never runs out, and characters who start without one get one. You also move slower, to make it less of a run-and-gun: a third of the normal speed standing, a ninth crouched, and you turn at half speed. It comes on by default and you can turn it off in the options.
+- **Steve Mode.** Damage without a vest counts double. Your health refills after 5 seconds without getting hit, the way it does in modern shooters. The handgun never runs out, and characters who start without one get one, but it hits much softer: a first-floor enemy takes 5 shots up close. You also move slower, to make it less of a run-and-gun: a third of the normal speed standing, a ninth crouched, and you turn at half speed. It comes on by default and you can turn it off in the options.
 - **FLOOR CLEAR.** When the last enemy on a floor dies, FLOOR CLEAR / GO TO EXIT shows for 5 seconds. In co-op it shows on both halves.
 - **PLUS on the title screen**, in the game's own lettering, and a credit at the bottom.
 
@@ -132,9 +132,9 @@ Claude wrote the code, through Claude Code. I decided what the game should be, p
 | | |
 |---|---|
 | Time | 2 days, December 11 and 12, 2026 |
-| Conversations with Claude | 10, counting the one that published it |
-| Mod code | 3,777 lines of assembly |
-| Automated tests | 11 |
+| Conversations with Claude | 11, counting the one that published it |
+| Mod code | 3,901 lines of assembly |
+| Automated tests | 12 |
 
 ### 1. The workshop was already built
 
@@ -157,6 +157,7 @@ The automated tests pass a lot of things that a person notices in a minute.
 - **Player 2 stuck with bare fists.** I sent the savestate from my emulator, and Claude loaded it in the tests. Player 2's ammo count was being drawn in player 1's slot. And the handgun has limited ammo in the original too: it was out.
 - **Characters with no handgun.** Two of the characters start without one in the original. In Steve Mode, everyone gets one.
 - **Partners who vanished on the next floor.** After the elevator, neither of us could see the other. The game only draws objects on the current floor, and each player's avatar kept the floor where it was born. Now it follows the player.
+- **A shotgun that didn't kill.** The widescreen moved the center of the view, but only the handgun learned about it. The other weapons kept aiming at the old center and only hit enemies standing right next to me. Now a test fires every weapon at a first-floor enemy.
 - **A flickering line** under the ammo numbers at 400%. The sprite list reached the video chip while the screen was being drawn. It now goes during the gap between frames.
 
 ### 4. What changed from the first mod

@@ -320,6 +320,35 @@ Game findings that co-op uses (the code and the new variables are commented in `
   handlers at $E420: $56/$52/$5A go up ($E6FE), $55/$51/$59 go down ($E69E), $57/$53/$5B both
   ($E75E), $54/$50/$58 the door cell ($E7D6); floor start = class $77.
 
+## Weapons: aim in the wide view and Steve Mode handgun (2026-12-12, `wide.asm`, `patch/pistola.asm`)
+
+- **Item types** (order of the "... COLLECTED" messages at $1E326-$1E5CB, checked against handgun 8 and
+  shotgun 12): 2 mine, 3 vest, 4 fire extinguisher, 5 fire suit, 6 flashlight, 7 hand grenade, 8
+  handgun, 9 night vision, 10 laser aimed gun, 11 rocket launcher, 12 shotgun, 13 flame thrower, 14
+  pulse laser, 15 scanner. Weapon in hand = table $11C1C[type] in -$6FAF ($FF1051); shot handler
+  through table $12A98 (2 $12BFE, 4 $12CFE, 7 $12E7C, 8 $12EAC, 10 $12F62, 11 $12FF4, 12 $1303C, 13
+  $13024, 14 $130DE). -$6FA8 ($FF1058) ≠ 0 = weapon busy (switching); writing the weapon every frame
+  locks that value at $20 and the weapon won't fire.
+- **Aim**: `$167B0` finds the target (D1 = half width of the window, D2 = aim column; returns A1 =
+  object or 0). Called with D2 = -$71D8 + $40 at 9 places: $11DF6, $12574, $1271E, $1294E, $12D2A,
+  $12EF2 (handgun), $12F96, $1307A (shotgun), $1311C. The widescreen only replaced the $40 with the
+  view center at $12EF2; the other 8 kept aiming at column 64 (left of the center of 100, right of the
+  center of 50 in co-op) and only hit up close. Now all 9 use `ColunaMira`. Found with
+  `teste_armas.py` (shotgun with no hit on v0.6) and a grep for `bsr $167b0` in the linear disassembly.
+- **Damage**: the weapon handler calls the enemy's hit handler (+$0A of the object) with D0 = distance
+  measure and D3/D4 = player − enemy. Damage = $400 − D0 on health +$36 (dies below 0), knockback =
+  direction × (damage >> 3) on +$2A/+$2C. Handgun: D0 = dist²/512 (characters 0 and 2: /1024); shotgun:
+  dist (character 0: /2); extinguisher: fixed damage 24 up to $12C. First-floor enemy ($182FC): 400
+  health, hit at $187C8, death at $184E4 (becomes $186B8). 11 handlers do `sub.w D0,($36,A0)`; 5 have
+  the special death (damage ≥ $338 and dead: `bsr $157CA` + `move.b (-$5910,A6),($30,A0)`; $157CA uses
+  D0 = damage and D3/D4 = direction × 256 / (dist + 1) and creates object $158CC).
+- `PistolaAcerto` (hook at $12F46, 6 bytes `movea.l ($A,A0),A1 / jsr (A1)`): with Steve Mode,
+  D0 = $400 − damage/11 (v0.8; it was /6 in v0.7). If the handler pushed (+$2A/+$2C changed), the
+  knockback is redone at scale (damage/6) >> 3 instead of (damage/11) >> 3; if the shot killed and the
+  original damage ≥ $338, it redoes the special death when the handler has one (looks for
+  `cmpi.w #$338,D0` up to the `rts`). RAM: `PST_CONT` $FFFF98 (weakened hits), `PST_ESPECIAL` $FFFF9A
+  (special deaths redone), `PST_ESCALA` $FFFF9C (scale of the last knockback), for the tests only.
+
 ## Log
 
 - 2026-12-11: step 0 (feasibility of the fps lock). Ghidra imported and seeded with coverage from
@@ -369,3 +398,5 @@ Game findings that co-op uses (the code and the new variables are commented in `
 - 2026-12-12 (16): credit in the footer. Menu font found through the text routine $C6AA4 and through the
   tiles read from VRAM on the options screen, searched for in the ROM.
 - 2026-12-12 (17): slower Steve Mode, FLOOR CLEAR notice and avatar on the right floor (sections above).
+- 2026-12-12 (18): shotgun not killing (aim of 8 weapons at column 64) and handgun ÷ 6 in Steve Mode (section above).
+- 2026-12-12 (19): handgun ÷ 11 (5 shots) in Steve Mode, knockback kept at 1/6.

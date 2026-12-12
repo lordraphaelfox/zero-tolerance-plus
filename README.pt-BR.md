@@ -2,7 +2,7 @@
 
 [English](README.md) | **Português**
 
-Mod do Zero Tolerance de Mega Drive com co-op em tela dividida, widescreen, controle moderno e inimigos que mantêm o ritmo em qualquer velocidade de CPU. Versão 0.6 beta.
+Mod do Zero Tolerance de Mega Drive com co-op em tela dividida, widescreen, controle moderno e inimigos que mantêm o ritmo em qualquer velocidade de CPU. Versão 0.8 beta.
 
 ![Abertura do jogo com o PLUS depois de TOLERANCE](imagens/abertura.png)
 
@@ -28,7 +28,7 @@ O arquivo tem 10 KB e traz só as mudanças. Para jogar você precisa da sua pr�
 - **2 jogadores em tela dividida.** Cada um fica com metade da tela larga, com vista, mapa, painel e personagem próprios. Os inimigos vão atrás de quem está mais perto.
 - **Controle moderno.** Esquerda e direita fazem strafe, X e Z giram, Y agacha, MODE pula. O controle original continua nas opções.
 - **Troca de arma nos dois sentidos.** O C troca para um lado, como no original, e o A troca para o outro.
-- **Steve Mode.** O dano sem colete vale o dobro. A vida enche de novo depois de 5 segundos sem tomar tiro, como nos jogos de tiro de hoje. A pistola não acaba, e quem começa sem pistola ganha uma. Você também anda mais devagar, para o jogo pedir mais cuidado: um terço da velocidade normal em pé, um nono agachado, e gira na metade. Vem ligado e dá para desligar nas opções.
+- **Steve Mode.** O dano sem colete vale o dobro. A vida enche de novo depois de 5 segundos sem tomar tiro, como nos jogos de tiro de hoje. A pistola não acaba, e quem começa sem pistola ganha uma, mas ela bate bem mais fraco: o inimigo do primeiro andar leva 5 tiros de perto. Você também anda mais devagar, para o jogo pedir mais cuidado: um terço da velocidade normal em pé, um nono agachado, e gira na metade. Vem ligado e dá para desligar nas opções.
 - **FLOOR CLEAR.** Quando morre o último inimigo do andar, aparece FLOOR CLEAR / GO TO EXIT por 5 segundos. No co-op, nas duas metades.
 - **PLUS na abertura**, com a letra do próprio jogo, e um crédito no rodapé.
 
@@ -132,9 +132,9 @@ Quem escreveu o código foi o Claude, pelo Claude Code. Eu decidi como o jogo de
 | | |
 |---|---|
 | Tempo | 2 dias, 11 e 12 de dezembro de 2026 |
-| Conversas com o Claude | 10, contando a que publicou |
-| Código do mod | 3.777 linhas de assembly |
-| Testes automáticos | 11 |
+| Conversas com o Claude | 11, contando a que publicou |
+| Código do mod | 3.901 linhas de assembly |
+| Testes automáticos | 12 |
 
 ### 1. A oficina já estava pronta
 
@@ -157,6 +157,7 @@ Os testes automáticos deixam passar muita coisa que uma pessoa nota em um minut
 - **Jogador 2 preso no soco.** Mandei o savestate do meu emulador, e o Claude carregou nos testes. A munição do jogador 2 estava sendo desenhada no espaço do jogador 1. E a pistola tem munição limitada também no original: tinha acabado.
 - **Personagens sem pistola.** Duas personagens começam sem pistola no original. No Steve Mode, todas ganham uma.
 - **O parceiro sumia no andar seguinte.** Depois do elevador, nenhum dos dois via o outro. O jogo só desenha objetos do andar atual, e o boneco de cada jogador guardava o andar em que nasceu. Agora ele acompanha o jogador.
+- **A shotgun que não matava.** O widescreen mudou o centro da vista, mas só a pistola ficou sabendo. As outras armas continuaram mirando o centro antigo e só acertavam inimigo colado em mim. Agora um teste dispara cada arma num inimigo do primeiro andar.
 - **Uma linha piscando** embaixo dos números de munição a 400%. A lista de sprites chegava ao chip de vídeo com a tela sendo desenhada. Agora ela vai no intervalo entre um quadro e outro.
 
 ### 4. O que mudou desde o primeiro mod

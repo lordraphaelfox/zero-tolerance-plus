@@ -335,6 +335,12 @@ TxtClassic:     dc.b "Classic        ",0
         endif
         endif
 
+        ifndef  SEM_STEVE
+        ifndef  SEM_PISTOLA
+        include "pistola.asm"        ; item novo: handgun com 1/6 do dano no Steve Mode
+        endif
+        endif
+
         if      TEM_COOP
         ifndef  SEM_LIMPO
         include "limpo.asm"          ; item novo: aviso FLOOR CLEAR / GO TO EXIT

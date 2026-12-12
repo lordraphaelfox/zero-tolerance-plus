@@ -318,6 +318,35 @@ Achados do jogo que o co-op usa (o código e as variáveis novas estão comentad
   classe, tratadores em $E420: $56/$52/$5A sobem ($E6FE), $55/$51/$59 descem ($E69E), $57/$53/$5B
   os dois ($E75E), $54/$50/$58 a célula da porta ($E7D6); início do andar = classe $77.
 
+## Armas: mira na vista larga e handgun no Steve Mode (12/12/2026, `wide.asm`, `patch/pistola.asm`)
+
+- **Tipos de item** (ordem das mensagens "... COLLECTED" em $1E326-$1E5CB, conferida com handgun 8 e
+  shotgun 12): 2 mine, 3 vest, 4 fire extinguisher, 5 fire suit, 6 flashlight, 7 hand grenade, 8
+  handgun, 9 night vision, 10 laser aimed gun, 11 rocket launcher, 12 shotgun, 13 flame thrower, 14
+  pulse laser, 15 scanner. Arma na mão = tabela $11C1C[tipo] em -$6FAF ($FF1051); tratador do tiro
+  pela tabela $12A98 (2 $12BFE, 4 $12CFE, 7 $12E7C, 8 $12EAC, 10 $12F62, 11 $12FF4, 12 $1303C, 13
+  $13024, 14 $130DE). -$6FA8 ($FF1058) ≠ 0 = arma ocupada (troca); gravar a arma a cada quadro
+  prende esse valor em $20 e a arma não atira.
+- **Mira**: `$167B0` acha o alvo (D1 = meia largura da janela, D2 = coluna de mira; devolve A1 =
+  objeto ou 0). Chamada com D2 = -$71D8 + $40 em 9 pontos: $11DF6, $12574, $1271E, $1294E, $12D2A,
+  $12EF2 (handgun), $12F96, $1307A (shotgun), $1311C. O widescreen só trocava o $40 pelo centro da
+  vista em $12EF2; os outros 8 ficaram mirando a coluna 64 (à esquerda do centro de 100, à direita
+  do de 50 no co-op) e só acertavam muito de perto. Agora os 9 usam `ColunaMira`. Achado com
+  `teste_armas.py` (shotgun sem acerto na v0.6) e grep por `bsr $167b0` na disassembly linear.
+- **Dano**: o tratador da arma chama o de acerto do inimigo (+$0A do objeto) com D0 = medida da
+  distância e D3/D4 = jogador − inimigo. Dano = $400 − D0 na vida +$36 (morre abaixo de 0), empurrão
+  = direção × (dano >> 3) em +$2A/+$2C. Handgun: D0 = dist²/512 (personagens 0 e 2: /1024); shotgun:
+  dist (personagem 0: /2); extintor: dano fixo 24 até $12C. Inimigo do 1º andar ($182FC): 400 de
+  vida, acerto em $187C8, morte em $184E4 (vira $186B8). 11 tratadores fazem `sub.w D0,($36,A0)`;
+  5 têm a morte especial (dano ≥ $338 e morreu: `bsr $157CA` + `move.b (-$5910,A6),($30,A0)`;
+  $157CA usa D0 = dano e D3/D4 = direção × 256 / (dist + 1) e cria o objeto $158CC).
+- `PistolaAcerto` (gancho em $12F46, 6 bytes `movea.l ($A,A0),A1 / jsr (A1)`): com o Steve Mode,
+  D0 = $400 − dano/11 (v0.8; era /6 na v0.7). Se o tratador empurrou (+$2A/+$2C mudaram), o empurrão
+  é refeito na escala (dano/6) >> 3 em vez de (dano/11) >> 3; se o tiro matou e o dano original ≥ $338, refaz a morte especial quando o
+  tratador a tem (procura `cmpi.w #$338,D0` até o `rts`). RAM: `PST_CONT` $FFFF98 (acertos
+  enfraquecidos), `PST_ESPECIAL` $FFFF9A (mortes especiais refeitas), `PST_ESCALA` $FFFF9C (escala do último
+  empurrão), só para os testes.
+
 ## Diário
 
 - 2026-12-11: passo 0 (viabilidade do trava-fps). Ghidra importado e semeado com cobertura do
@@ -367,3 +396,5 @@ Achados do jogo que o co-op usa (o código e as variáveis novas estão comentad
 - 2026-12-12 (16): crédito no rodapé. Fonte dos menus achada pela rotina de texto $C6AA4 e pelos
   tiles lidos da VRAM na tela de opções, procurados na ROM.
 - 2026-12-12 (17): Steve Mode mais lento, aviso FLOOR CLEAR e avatar no andar certo (seções acima).
+- 2026-12-12 (18): shotgun sem matar (mira de 8 armas na coluna 64) e handgun ÷ 6 no Steve Mode (seção acima).
+- 2026-12-12 (19): handgun ÷ 11 (5 tiros) no Steve Mode, empurrão mantido em 1/6.

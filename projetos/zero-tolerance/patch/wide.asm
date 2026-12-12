@@ -102,6 +102,16 @@ dmac    macro   origem,destino,bytes
         hook    $11392, ProjObj, 10
         hook    $16840, ProjMira, 8             ; addi.w #$40,D6 / sub.w D2,D6 / move.w D5,D4
         hook    $12EF2, ColunaMira, 8           ; addi.w #$40,D2 / bsr $167B0
+        ; as outras armas acham o alvo do mesmo jeito (12/12/2026: só a handgun estava
+        ; aqui e as outras miravam a coluna 64, à esquerda do centro da vista larga)
+        hook    $11DF6, ColunaMira, 8
+        hook    $12574, ColunaMira, 8
+        hook    $1271E, ColunaMira, 8
+        hook    $1294E, ColunaMira, 8
+        hook    $12D2A, ColunaMira, 8
+        hook    $12F96, ColunaMira, 8
+        hook    $1307A, ColunaMira, 8
+        hook    $1311C, ColunaMira, 8
         hookjmp $EDAC, SprLimite, 8             ; cmpi.w #$80,D1 / blt $EDB4 / rts
         hook    $EDFC, SprZ, 6                  ; addi.l #$FF6126,D3
         hookjmp $EE5E, SprEndereco, 34
