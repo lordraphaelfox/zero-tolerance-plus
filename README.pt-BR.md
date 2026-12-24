@@ -8,6 +8,8 @@ Mod do Zero Tolerance de Mega Drive com co-op em tela dividida, widescreen, cont
 
 **[Baixar o mod (zero-tolerance-plus.bps)](../../raw/main/patches/zero-tolerance-plus.bps)**
 
+**O mod foi feito para o núcleo Genesis Plus GX Wide do RetroArch, com CPU Speed em 500%.** É essa a configuração para usar. Em [Como jogar](#como-jogar) está onde mudar.
+
 O arquivo tem 10 KB e traz só as mudanças. Para jogar você precisa da sua própria ROM do Zero Tolerance.
 
 É o meu segundo mod. O primeiro foi o [Urban Strike Plus](https://github.com/lordraphaelfox/urban-strike-plus).
@@ -70,9 +72,9 @@ Eu jogo no [RetroArch](https://www.retroarch.com/) com o núcleo **Genesis Plus 
 
 1. No RetroArch, vá em **Online Updater > Core Downloader** e baixe o Genesis Plus GX Wide.
 2. Abra a ROM com esse núcleo.
-3. Nas opções do núcleo, ponha **CPU Speed** em 400%.
+3. Nas opções do núcleo, ponha **CPU Speed** em **500%**.
 
-A CPU faz diferença aqui. A 100% o original desenha o 3D a uns 10 quadros por segundo, e a vista larga derruba para 7. A 400% o jogo fica perto de 20 quadros por segundo, e os inimigos, que têm ritmo fixo, não aceleram junto.
+A CPU faz diferença aqui. A 100% o original desenha o 3D a uns 10 quadros por segundo, e a vista larga derruba para 7. A 500% o jogo fica perto de 23 quadros por segundo, ou 20 no co-op, e os inimigos, que têm ritmo fixo, não aceleram junto.
 
 No Genesis Plus GX comum o mod roda, mas você só vê o meio da vista, e as caixas laterais do painel ficam fora da tela.
 
