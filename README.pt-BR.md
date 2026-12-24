@@ -2,7 +2,7 @@
 
 [English](README.md) | **Português**
 
-Mod do Zero Tolerance de Mega Drive com co-op em tela dividida, widescreen, controle moderno e inimigos que mantêm o ritmo em qualquer velocidade de CPU. Versão 0.8 beta.
+Mod do Zero Tolerance de Mega Drive com co-op em tela dividida, widescreen, controle moderno e inimigos que mantêm o ritmo em qualquer velocidade de CPU. Versão 0.9 beta.
 
 ![Abertura do jogo com o PLUS depois de TOLERANCE](imagens/abertura.png)
 
@@ -21,6 +21,7 @@ O arquivo tem 10 KB e traz só as mudanças. Para jogar você precisa da sua pr�
 - [Como o mod foi feito](#como-o-mod-foi-feito)
 - [As ferramentas](#as-ferramentas)
 - [Como montar o mod a partir do código](#como-montar-o-mod-a-partir-do-código)
+- [Versões](#versões)
 - [Créditos e licença](#créditos-e-licença)
 
 ## O que muda
@@ -102,7 +103,7 @@ Agachado, você anda a um terço da velocidade. Para trocar entre Modern e Class
 
 ### Para jogar em 2
 
-Na tela de título, escolha **2 PLAYERS**. O jogador 1 escolhe a personagem primeiro, depois o jogador 2 escolhe com o controle 2. Quem um pegou some da lista do outro.
+Na tela de título, escolha **2 PLAYERS**. O jogador 1 escolhe a personagem primeiro, depois o jogador 2 escolhe com o controle 2. A personagem que o parceiro está usando aparece com IN USE e não pode ser escolhida.
 
 - Cada personagem começa com as armas dela, como no original.
 - O tiro de um não fere o outro, e um atravessa o outro.
@@ -133,9 +134,9 @@ Quem escreveu o código foi o Claude, pelo Claude Code. Eu decidi como o jogo de
 
 | | |
 |---|---|
-| Tempo | 2 dias, 11 e 12 de dezembro de 2026 |
-| Conversas com o Claude | 11, contando a que publicou |
-| Código do mod | 3.901 linhas de assembly |
+| Tempo | 2 dias, 11 e 12 de dezembro de 2026, mais correções em 24 de dezembro |
+| Conversas com o Claude | 12, contando a que publicou |
+| Código do mod | 3.923 linhas de assembly |
 | Testes automáticos | 12 |
 
 ### 1. A oficina já estava pronta
@@ -222,6 +223,13 @@ Só para quem quer mexer no código. Precisa de Windows e Python 3.10 ou mais no
    ```
 
 O jogo sai em `projetos\zero-tolerance\build\mod.bin`.
+
+## Versões
+
+- **0.9**, 24 de dezembro de 2026. A seta do menu OPTIONS ficava uma linha abaixo do item marcado. No co-op, a personagem do parceiro aparecia como DECEASED na escolha. Agora aparece IN USE.
+- **0.8**, 12 de dezembro. A shotgun e as outras armas de tiro direto acertam a qualquer distância na vista larga. No Steve Mode, o inimigo do primeiro andar leva 5 tiros de pistola.
+- **0.6**, 12 de dezembro. No Steve Mode você anda mais devagar, o FLOOR CLEAR aparece quando o andar fica vazio, e no co-op um vê o outro em todos os andares.
+- **0.5**, 12 de dezembro. Primeira versão pública.
 
 ## Créditos e licença
 

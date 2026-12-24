@@ -193,6 +193,49 @@ Achados do jogo que o co-op usa (o código e as variáveis novas estão comentad
   $FFFF88 `STV_ACC` (2 w, resto da regeneração em VBlanks × 100), $FFFF8C `STV_REGEN` (pontos
   regenerados, para testes). Na faixa que o passo 3 conferiu livre com sentinelas.
 
+## Dois defeitos visuais da v0.8 (corrigidos na v0.9, 24/12/2026)
+
+**Seta das opções 16 px abaixo do item** (os 7 itens; no original os 6 estão certos).
+- Rotina do cursor `$10B4C8` (D3 = item): `cmpi.w #5,D3` / `bne $10B4D2` / `$10B4D0 addq.w #1,D3` /
+  `lsl #4` / `addi #$B4` → y do sprite (tile $4AE, x 56). O `addq` só valia para o Exit do original.
+- Causa: o `remendo $10B4C8, 8` do `steve.asm` trocava por `nop` a comparação e o desvio, mas deixava o
+  `addq` de `$10B4D0`, que passou a rodar sempre. A ação segue `$FF2704` e batia com o **texto**; só a seta errava.
+- Correção: `remendo $10B4C8, 10` com 5 `nop`. A seta fica em y = 52 + 16 × item (Exit em
+  148, como no original). O `teste_steve.py menu` não pegou porque só lê `$FF2704`; a cena `seta` compara o sprite com o texto.
+- Medir: SAT em VRAM $B800, sprite de tile $4AE; y − 4 = linha do texto (48 + 16 × item).
+
+**"DECEASED" na personagem em uso pelo parceiro** (início do co-op e nas mortes de cada um).
+- `$C6A16` carimba o mapa de tiles `$CA0B2` (40×28, tiles $3A3-$4AF, base $43A2) no plano A ($C000 ou
+  $D000, conforme `$FF2704` = $E082 ou não). Chamada em `$C63D8` (abrir), `$C685E` (cima) e `$C68B8`
+  (baixo), sempre que `$FF28EC`[personagem] ≠ 1. `$C64EE` usa a mesma lista para recusar a confirmação.
+- Causa: `SelecaoInicio` e `MorteFim` (`coop.asm`) zeram `$FF28EC` também para "em uso", o mesmo valor
+  de morta. É só visual: a do parceiro não pode ser escolhida, e a lista fica certa.
+- Dá para separar sem RAM nova: a do parceiro é `P2_BUF+R2_P2` (nas mortes já está certa; na seleção
+  inicial do 2, `SelecaoInicio` grava ali a do 1 antes do `jsr $C6362`). Não usar valor 2 na lista: `MorteLista` testa ≠ 0.
+- Correção: `CarimboSel`, gancho em `$C6A16` (6 bytes) que, com COOP e personagem = a do parceiro, escreve
+  "IN USE" por `$C6AA4` na linha 25 ($CCA0/$DCA0), livre abaixo da descrição; senão segue o carimbo original.
+  Mortas continuam com DECEASED no 1P e no co-op. Teste: `teste_coop.py em_uso`.
+
+## Savestate de uma versão na outra (24/12/2026)
+
+Savestate da v0.8 carrega na v0.9 e joga igual, mas **trava no fim de jogo**: guarda endereços do código do mod,
+que mudam de lugar a cada montagem. Endereços trocados nos savestates dele (v0.8 → v0.9):
+- `$FFEFFC` (topo da pilha): retorno do `jsr $102C` no fim de `SelecaoInicio`, $201AD2 → $201B20. É o que travava.
+- `$FFEFB8`: retorno de um `bsr`, $2025A0 → $2025EE (só num deles). `$FF087C`/`$FF0880`: `PlusFlash1`/`2`, + $4E.
+- No arquivo: RZIP (byte 6: 1 = zlib, 2 = zstd) → RASTATE → bloco `MEM ` → RAM do 68000 no deslocamento 16, com
+  os bytes trocados dentro de cada palavra. Conferir até o fim de jogo, o título e o co-op, não só alguns segundos.
+
+## Regeneração do jogador 2 a 500%: era o teste (24/12/2026)
+
+- `teste_steve.py coop` acusava o 2 regenerando em 143 VBlanks. `vida_de` olhava só o bit 0 do `ATIVO`; com o bit 1
+  ligado (trocando) as vidas podem já estar trocadas, e a do 1, subindo, passava pela do 2 (`ATIVO` = 3, `STV_T` do 2 em
+  144 de 300). A 500% 8 a 17 de cada 699 VBlanks caem no meio da troca; a 100% e 400%, nenhum nas medidas.
+- Leitura certa: o 2 começa em 299-302 VBlanks, em 4 momentos diferentes e a 100, 400 e 500%. **Regra: não ler estado
+  de jogador com `ATIVO` & 2.**
+- Jogo ativo ao acaso (12 sessões de 7.000 VBlanks, 1P e co-op, 100/400/500%): nenhuma regeneração antes da hora.
+  Subidas de vida antes dos 5 s são o kit médico (`$11BB2`: +20, ou +40 para a personagem 2; `STV_REGEN` não muda)
+  ou personagem nova (0 → 100).
+
 ## Troca de arma nos dois sentidos (item novo, 12/12/2026, `patch/troca.asm`)
 
 - Troca do jogo: `$DADA` (C apertado agora, dentro do `$DAB8`) → `$1125E`: som $6B por `$D760`,

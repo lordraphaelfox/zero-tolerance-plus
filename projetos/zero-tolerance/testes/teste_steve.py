@@ -6,6 +6,7 @@ Cada cena roda num processo. Com MD_OC=400 roda com overclock de 400%.
 Cenas:
 - menu: liga em On; linha "Steve Mode" (item 2) entre Controls e Music; A troca; Music,
   Voice e Sound Test continuam com a ação certa; Exit no item 6; a opção vale no jogo.
+- seta: em cada um dos 7 itens a seta aponta para a linha do texto do item, como no original.
 - dano: um acerto de verdade, repetido do mesmo estado com a opção desligada e ligada: a
   vida cai o dobro com ela ligada; o acerto zera a contagem dos 5 s.
 - regen: 5 s (300 VBlanks) sem acerto e a vida sobe de 20 a 100 em ~1,6 s; pausa não conta;
@@ -113,6 +114,41 @@ def cena_menu():
     md.run(700)
     assert md.r16(VIDA) == 20, "regenerou com o Steve Mode em Off"
     return f"menu: On ao ligar, itens {vistos}, A troca, Music/Voice certos, Off vale no jogo"
+
+
+def seta_y(md):
+    """y na tela do sprite da seta (tile $4AE), pela SAT da VRAM ($B800)."""
+    v, i, ys = md.vram(), 0, []
+    for _ in range(80):
+        e = v[0xB800 + i * 8:][:8]
+        if int.from_bytes(e[4:6], "big") & 0x7FF == 0x4AE:
+            ys.append((int.from_bytes(e[:2], "big") & 0x3FF) - 128)
+        i = e[3] & 0x7F
+        if not i:
+            break
+    assert len(ys) == 1, f"setas na tela: {ys}"
+    return ys[0]
+
+
+def cena_seta():
+    md = tc.novo()
+    tc.ate_titulo(md)
+    md.run(30)
+    tc.escolhe(md, 3)
+    md.press_until(lambda m: m.r16(MENU) == 6, "START", 600)
+    md.run(60)
+    # linhas (de 16 px) com texto na coluna 10 do plano A, na ordem dos itens
+    v = md.vram()
+    linhas = [r * 8 for r in range(0, 28, 2) if int.from_bytes(v[0xC000 + r * 128 + 20:][:2], "big") & 0x7FF]
+    assert len(linhas) == 7, f"linhas de texto: {linhas}"
+    vistos = {}
+    for _ in range(7):
+        vistos[md.r16(MENU)] = seta_y(md)
+        md.press("UP", 3, 1)
+        md.run(30)
+    esperado = {i: y + 4 for i, y in enumerate(linhas)}     # +4: o do cartucho original
+    assert vistos == esperado, f"seta em {vistos}, texto pede {esperado}"
+    return f"seta na linha do texto nos 7 itens: {[vistos[i] for i in range(7)]}"
 
 
 def cena_dano():
@@ -242,8 +278,15 @@ def cena_pistola():
 
 def vida_de(m, jogador):
     """Vida do jogador 0/1 esteja ele na RAM do jogo ou no P2_BUF (co-op)."""
-    fora = (m.r16(tc.ATIVO) & 1) != jogador
+    ativo = m.r16(tc.ATIVO)
+    assert not ativo & 2, "leitura no meio do TrocaJogador: as vidas podem estar trocadas"
+    fora = (ativo & 1) != jogador
     return m.r16(tc.P2_BUF + (VIDA - tc.R1_INI) if fora else VIDA)
+
+
+def vida_acima(m, jogador, v):
+    """Vida do jogador acima de v; no meio da troca (ATIVO bit 1, visto a 500%) não responde: olha no próximo VBlank."""
+    return not m.r16(tc.ATIVO) & 2 and vida_de(m, jogador) > v
 
 
 def entra_com(md, pers):
@@ -302,10 +345,10 @@ def cena_coop():
     tc.espera_p1(md)
     assert (md.r16(VIDA), md.r16(v2)) == (20, 50), "regenerou antes dos 5 s"
     md.w16(STV_T + 2, 0)        # acerto no 2 aos 200: o 1 regenera antes
-    t1 = ate_vb(md, lambda m: vida_de(m, 0) > 20, 400)
+    t1 = ate_vb(md, lambda m: vida_acima(m, 0, 20), 400)
     assert vida_de(md, 1) == 50, "o 2 regenerou junto com o 1"
-    t2 = ate_vb(md, lambda m: vida_de(m, 1) > 50, 400)
-    ate_vb(md, lambda m: vida_de(m, 0) >= 100 and vida_de(m, 1) >= 100, 600)
+    t2 = ate_vb(md, lambda m: vida_acima(m, 1, 50), 400)
+    ate_vb(md, lambda m: vida_acima(m, 0, 99) and vida_acima(m, 1, 99), 600)
     md.run(30)
     tc.espera_p1(md)
     assert tc.caixa_vida(md, tc.VIDA_T1) == tc.vida_esperada(100), "caixa do 1"
@@ -314,7 +357,7 @@ def cena_coop():
     return f"co-op: o 1 regenera em {200 + t1} VBlanks, o 2 em {t1 + t2} depois do acerto dele; caixas em 99"
 
 
-CENAS = {"menu": cena_menu, "dano": cena_dano, "regen": cena_regen,
+CENAS = {"menu": cena_menu, "seta": cena_seta, "dano": cena_dano, "regen": cena_regen,
          "pistola": cena_pistola, "kit": cena_kit, "coop": cena_coop}
 
 

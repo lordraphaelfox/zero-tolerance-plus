@@ -69,6 +69,7 @@ TILE_2P         equ $430                ; tiles do texto "2 PLAYERS" na VRAM do 
         hookjmp $1E204, AvisoTexto, 6           ; lea ($1E04C,PC),A0 / clr.w D0 (texto do aviso no painel)
         hookjmp $1E148, AvisoApaga, 6           ; movea.l #$C00000,A4 (apaga o aviso)
         hookjmp $1470, CeuTopo, 6               ; move.w (-$71FC,A6),D2 / neg.w D2 (céu pelo ângulo)
+        hookjmp $C6A16, CarimboSel, 6           ; lea $CA0B2.l,A0 (carimbo DECEASED da seleção)
         hookjmp $E10, SelecaoInicio, 8          ; bsr $102C / bra $976 (depois da seleção do jogador 1)
         hook    $13D2, InvInicio, 8             ; clr.w (-$6FCC,A6) / jsr ($F2A,PC) (inventário do andar pronto)
         hookjmp $1742, MorteVerifica, 8         ; cmpi.w #1,(-$721C,A6) / bhi $177E
@@ -1128,6 +1129,25 @@ FaixaSprites:
 ; o jogo pausa para os dois). A lista de personagens ($FF28EC) é uma só: a que um
 ; jogador usa fica 0 e some da lista do outro.
 
+; personagem indisponível na seleção: a do parceiro ganha "IN USE" na linha livre
+; abaixo da descrição; as mortas seguem com o carimbo DECEASED do jogo
+CarimboSel:
+        tst.w   (COOP).l
+        beq.s   .morta
+        move.w  ($FF1030).l,d0          ; cursor
+        cmp.w   (P2_BUF+R2_P2).l,d0     ; personagem do parceiro
+        bne.s   .morta
+        move.w  #$CCA0,d0               ; plano A, linha 25, coluna 16
+        cmpi.w  #$E082,($FF2704).l
+        beq.s   .d
+        move.w  #$DCA0,d0               ; a outra ficha (o jogo alterna as duas)
+.d:     lea     (TxtUso).l,a0
+        jmp     ($C6AA4).l              ; texto na fonte dos menus
+.morta: lea     ($CA0B2).l,a0           ; o que o gancho cobriu
+        jmp     ($C6A1C).l
+TxtUso: dc.b    "IN USE",0
+        align 2
+
 ; depois da seleção do jogador 1: a do 2, com o controle 2
 SelecaoInicio:
         tst.w   (COOP).l
@@ -1144,6 +1164,7 @@ SelecaoInicio:
         beq.s   .n
         move.w  d0,(-$6FD0,a6)
         move.w  #1,(PAUSA2).l
+        move.w  (sp),(P2_BUF+R2_P2).l   ; a do parceiro (o 1), para o CarimboSel
         movea.l #$13298,a1
         jsr     ($C6362).l
         clr.w   (PAUSA2).l

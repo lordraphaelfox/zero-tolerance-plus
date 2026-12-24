@@ -66,7 +66,8 @@ SLOT_A6         equ -$6FB6              ; (A6) = $FF104A: espaço da arma na mã
         remendo $10B440, 4              ; o menu abre no Exit
         move.w  #6,d3
         fimremendo
-        remendo $10B4C8, 8              ; cursor: linha = item (sem pular a do Exit)
+        remendo $10B4C8, 10             ; seta: linha = item (sem o addq que pulava a do Exit)
+        nop
         nop
         nop
         nop

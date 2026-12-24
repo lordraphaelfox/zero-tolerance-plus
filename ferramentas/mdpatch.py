@@ -24,8 +24,22 @@ projeto.ini (em projetos/<jogo>/):
     ; livre = 0x7F000     (opcional: usar espaço livre interno em vez de expandir)
     ; fim_header = manter (não mexe no "fim da ROM" do header ao expandir;
     ;                      há jogos que travam se esse campo muda)
-    ; bps = ../../patches/jogo.bps
+    ; bps = ../../patches/jogo.bps   (só no build canônico: sem -o nem -D)
+    ; gerar = patch/gera_x.py   (opcional: script rodado antes de montar, com a ROM base como argumento; gera
+    ;                            dados tirados da ROM que não vão para o git, como gráficos recoloridos)
+    ; bps_base = roms/Jogo original.bin   (opcional: o BPS sai contra esta ROM, e não contra a base; para mod
+    ;                                      feito sobre outro patch que o BPS deve levar junto)
+    [testes]              (opcional: os testes do --testar rodam num build à parte)
+    defs = TESTE=1        constantes do build de teste (código de apoio que a entrega não leva)
+    saida = build/teste.bin
+    [mapeador]            (opcional: ROM > 4 MiB com o mapeador SSF2, bancos de 512 KiB)
+    bancos = 400000:080000  cada DESTINO:ORIGEM[:TAM] (hex; TAM padrão 80000) faz o banco em DESTINO ser
+                          uma cópia da janela ORIGEM já remendada, menos os bytes que o patch escreveu no
+                          banco (o código novo, montado com "phase" para o endereço da janela). Assim o banco
+                          pode ser trocado na janela a qualquer hora: o que não foi sobreposto continua igual.
     [protecao]            (opcional: jogo que confere uma soma de 32 bits no boot)
+    soma16 = INI:FIM      (opcional: o boot confere a soma de 16 bits só de INI até FIM-1 contra o checksum
+                           do header, como o Alien Soldier; o header leva essa soma)
     soma32 = INICIO FIM PULA ALVO COMPENSA
       soma dos longs de INICIO a FIM (exclusivo), pulando o long em PULA, tem
       de dar ALVO; o long em COMPENSA (livre, dentro da faixa) é ajustado
@@ -123,8 +137,9 @@ def relatar(original: bytes, ini: int, novo: bytes) -> None:
               " (a próxima instrução inteira começa depois). Confira o hook.")
 
 
-def aplicar(original: bytes, mem: dict[int, int], fim_header: bool = True) -> bytes:
-    fim = max(max(mem) + 1, len(original))
+def aplicar(original: bytes, mem: dict[int, int], fim_header: bool = True,
+            bancos: list[tuple[int, int, int]] = ()) -> bytes:
+    fim = max([max(mem) + 1, len(original)] + [d + n for d, _o, n in bancos])
     rom = bytearray(original)
     if fim > len(original):
         fim = (fim + 0xFFFF) & ~0xFFFF          # alinha em 64 KiB
@@ -133,6 +148,11 @@ def aplicar(original: bytes, mem: dict[int, int], fim_header: bool = True) -> by
             rom[0x1A4:0x1A8] = (fim - 1).to_bytes(4, "big")
     for a, b in mem.items():
         rom[a] = b
+    # bancos do mapeador: cópia da janela de origem (já remendada) onde o patch não escreveu
+    for dest, orig, n in bancos:
+        for i in range(n):
+            if dest + i not in mem:
+                rom[dest + i] = rom[orig + i]
     # a soma do header cobre $200 até o "fim da ROM" declarado ($1A4)
     fim_decl = int.from_bytes(rom[0x1A4:0x1A8], "big") + 1
     soma = checksum(bytes(rom[:min(fim_decl, len(rom))]))
@@ -180,15 +200,29 @@ def main(argv=None):
         saida = Path(a.saida) if a.saida else alvo / cfg.get("patch", "saida", fallback="build/mod.bin")
         livre = a.livre or cfg.get("patch", "livre", fallback=None)
         manter_fim = cfg.get("patch", "fim_header", fallback="").strip().lower() == "manter"
-        bps = a.bps or (str(alvo / cfg["patch"]["bps"]) if cfg.has_option("patch", "bps") else None)
+        bancos = []
+        for item in cfg.get("mapeador", "bancos", fallback="").replace(",", " ").split():
+            partes = [int(x, 16) for x in item.split(":")]
+            bancos.append((partes[0], partes[1], partes[2] if len(partes) > 2 else 0x80000))
+        # o bps do projeto.ini só sai do build canônico (sem -o nem -D): builds de comparação e de teste não o tocam
+        bps = a.bps or (str(alvo / cfg["patch"]["bps"])
+                        if cfg.has_option("patch", "bps") and not a.saida and not a.D else None)
+        bps_base = RAIZ / cfg["patch"]["bps_base"] if cfg.has_option("patch", "bps_base") else None
     else:
         if not a.rom:
             sys.exit("informe --rom quando o alvo é um .asm")
         base, fonte = Path(a.rom), alvo
         saida = Path(a.saida or fonte.with_suffix(".bin"))
         livre, bps = a.livre, a.bps
+        bps_base = None
         manter_fim = False
+        bancos = []
 
+    if alvo.is_dir() and cfg.has_option("patch", "gerar"):
+        for g in cfg.get("patch", "gerar").split():
+            r = subprocess.run([sys.executable, str(alvo / g), str(base)], capture_output=True, text=True)
+            if r.returncode:
+                sys.exit(f"gerar {g} falhou:\n{r.stdout}{r.stderr}")
     original, _ = ler_rom(base)
     defs = {k: num(v) for k, _, v in (d.partition("=") for d in a.D)}
     livre_addr = num(livre) if livre else len(original)
@@ -204,12 +238,25 @@ def main(argv=None):
     print("Faixas alteradas:")
     for ini, dados in faixas(mem):
         relatar(original, ini, dados)
-    rom = aplicar(original, mem, fim_header=not (manter_fim or a.manter_fim_header))
+    for dest, orig, n in bancos:
+        usados = sum(1 for x in range(dest, dest + n) if x in mem)
+        print(f"  banco ${dest:06X}-${dest + n - 1:06X}: cópia de ${orig:06X}-${orig + n - 1:06X}, "
+              f"{usados} bytes do patch por cima")
+    rom = aplicar(original, mem, fim_header=not (manter_fim or a.manter_fim_header), bancos=bancos)
     if alvo.is_dir() and cfg.has_option("protecao", "soma32"):
         r = bytearray(rom)
         print("   " + compensar_soma32(r, cfg["protecao"]["soma32"]))
         r[0x18E:0x190] = checksum(bytes(r[:int.from_bytes(r[0x1A4:0x1A8], "big") + 1])).to_bytes(2, "big")
         rom = bytes(r)
+    if alvo.is_dir() and cfg.has_option("protecao", "soma16"):
+        # o boot soma só uma faixa e compara com o checksum do header (Alien Soldier: $200-$60001 em $350):
+        # o header leva a soma dessa faixa, não a da ROM inteira
+        ini, fim = (num(x) for x in cfg["protecao"]["soma16"].split(":"))
+        r = bytearray(rom)
+        soma = sum(int.from_bytes(r[i:i + 2], "big") for i in range(ini, fim, 2)) & 0xFFFF
+        r[0x18E:0x190] = soma.to_bytes(2, "big")
+        rom = bytes(r)
+        print(f"   [protecao] soma16 ${ini:06X}-${fim - 1:06X} -> checksum do header ${soma:04X}")
     saida.write_bytes(rom)
     extra = f", expandida para {len(rom)} bytes" if len(rom) > len(original) else ""
     print(f"-> {saida} (checksum ${int.from_bytes(rom[0x18E:0x190], 'big'):04X}{extra})")
@@ -218,14 +265,27 @@ def main(argv=None):
         from mdtool import achar_flips
         Path(bps).parent.mkdir(parents=True, exist_ok=True)
         tmp_base = saida.with_name("_base_tmp.bin")
-        tmp_base.write_bytes(original)
+        tmp_base.write_bytes(ler_rom(bps_base)[0] if bps_base else original)
         try:
             r = subprocess.run([achar_flips(), "--create", "--bps", str(tmp_base), str(saida), str(bps)],
                                capture_output=True, text=True)
         finally:
             tmp_base.unlink(missing_ok=True)
-        print(f"   bps: {bps}" if r.returncode == 0 else f"erro no flips: {r.stdout}{r.stderr}")
+        print(f"   bps: {bps}" + (f" (contra {bps_base.name})" if bps_base else "") if r.returncode == 0 else f"erro no flips: {r.stdout}{r.stderr}")
     if a.testar:
+        if alvo.is_dir() and cfg.has_option("testes", "defs"):
+            # [testes] defs = TESTE=1 ; saida = build/teste.bin -> os testes rodam numa ROM montada com essas
+            # constantes (código de apoio aos testes que a ROM de entrega não leva)
+            saida = alvo / cfg.get("testes", "saida", fallback="build/teste.bin")
+            extra = [x for d in cfg["testes"]["defs"].split() for x in ("-D", d)]
+            for d in a.D:
+                extra += ["-D", d]
+            print(f"build de teste ({cfg['testes']['defs']}):")
+            r = subprocess.run([sys.executable, str(Path(__file__).resolve()), str(alvo), "-o", str(saida)] + extra,
+                               capture_output=True, text=True)
+            if r.returncode:
+                sys.exit(f"o build de teste falhou:\n{r.stdout[-1500:]}{r.stderr[-1500:]}")
+            print(f"-> {saida}")
         testes = sorted((alvo if alvo.is_dir() else fonte.parent).glob("testes/teste_*.py"))
         if not testes:
             print("nenhum testes/teste_*.py encontrado")

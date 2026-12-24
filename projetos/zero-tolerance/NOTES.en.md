@@ -349,6 +349,49 @@ Game findings that co-op uses (the code and the new variables are commented in `
   `cmpi.w #$338,D0` up to the `rts`). RAM: `PST_CONT` $FFFF98 (weakened hits), `PST_ESPECIAL` $FFFF9A
   (special deaths redone), `PST_ESCALA` $FFFF9C (scale of the last knockback), for the tests only.
 
+## Two visual bugs in v0.8 (fixed in v0.9, 2026-12-24)
+
+**Options arrow 16 px below the item** (all 7 items; in the original the 6 are right).
+- Cursor routine `$10B4C8` (D3 = item): `cmpi.w #5,D3` / `bne $10B4D2` / `$10B4D0 addq.w #1,D3` /
+  `lsl #4` / `addi #$B4` → sprite y (tile $4AE, x 56). The `addq` was only meant for the original's Exit.
+- Cause: `steve.asm`'s `remendo $10B4C8, 8` replaced the compare and the branch with `nop`, but left the
+  `addq` at `$10B4D0`, which then ran every time. The action follows `$FF2704` and matched the **text**; only the arrow was off.
+- Fix: `remendo $10B4C8, 10` with 5 `nop`. The arrow sits at y = 52 + 16 × item (Exit at
+  148, as in the original). `teste_steve.py menu` missed it because it only reads `$FF2704`; the `seta` scene compares the sprite with the text.
+- To measure: SAT in VRAM $B800, sprite with tile $4AE; y − 4 = text line (48 + 16 × item).
+
+**"DECEASED" on the character the partner is using** (start of co-op and on each death).
+- `$C6A16` stamps the tilemap `$CA0B2` (40×28, tiles $3A3-$4AF, base $43A2) on plane A ($C000 or
+  $D000, depending on `$FF2704` = $E082 or not). Called at `$C63D8` (open), `$C685E` (up) and `$C68B8`
+  (down), whenever `$FF28EC`[character] ≠ 1. `$C64EE` uses the same list to refuse the confirmation.
+- Cause: `SelecaoInicio` and `MorteFim` (`coop.asm`) also zero `$FF28EC` for "in use", the same value
+  as dead. It's only visual: the partner's character can't be picked, and the list stays right.
+- It can be told apart without new RAM: the partner's is `P2_BUF+R2_P2` (already right on deaths; on player 2's
+  first selection, `SelecaoInicio` writes player 1's there before the `jsr $C6362`). Don't use value 2 in the list: `MorteLista` tests ≠ 0.
+- Fix: `CarimboSel`, a hook at `$C6A16` (6 bytes) that, with COOP and character = the partner's, writes
+  "IN USE" through `$C6AA4` on line 25 ($CCA0/$DCA0), free below the description; otherwise it goes on to the original stamp.
+  Dead characters keep DECEASED in 1P and co-op. Test: `teste_coop.py em_uso`.
+
+## Savestate from one version in another (2026-12-24)
+
+A v0.8 savestate loads in v0.9 and plays the same, but **freezes at the end of the game**: it holds addresses of the mod's
+code, which move with every build. Addresses swapped in the playtest savestates (v0.8 → v0.9):
+- `$FFEFFC` (top of the stack): return of the `jsr $102C` at the end of `SelecaoInicio`, $201AD2 → $201B20. This is what froze.
+- `$FFEFB8`: return of a `bsr`, $2025A0 → $2025EE (only in one of them). `$FF087C`/`$FF0880`: `PlusFlash1`/`2`, + $4E.
+- In the file: RZIP (byte 6: 1 = zlib, 2 = zstd) → RASTATE → `MEM ` block → 68000 RAM at offset 16, with
+  the bytes swapped inside each word. Check through the end of the game, the title and co-op, not just a few seconds.
+
+## Player 2 regeneration at 500%: it was the test (2026-12-24)
+
+- `teste_steve.py coop` flagged player 2 regenerating at 143 VBlanks. `vida_de` only looked at bit 0 of `ATIVO`; with bit 1
+  set (swapping) the healths may already be swapped, and player 1's, going up, passed through player 2's (`ATIVO` = 3, player 2's `STV_T` at
+  144 of 300). At 500%, 8 to 17 of every 699 VBlanks fall in the middle of the swap; at 100% and 400%, none in the measurements.
+- Correct reading: player 2 starts at 299-302 VBlanks, at 4 different moments and at 100, 400 and 500%. **Rule: don't read player
+  state with `ATIVO` & 2.**
+- Random active play (12 sessions of 7,000 VBlanks, 1P and co-op, 100/400/500%): no early regeneration.
+  Health going up before 5 s is the medkit (`$11BB2`: +20, or +40 for character 2; `STV_REGEN` doesn't change)
+  or a new character (0 → 100).
+
 ## Log
 
 - 2026-12-11: step 0 (feasibility of the fps lock). Ghidra imported and seeded with coverage from

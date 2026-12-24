@@ -11,6 +11,9 @@ python ferramentas\mdtool.py info roms\Nome do Jogo (USA).bin
 `importar` copia para `roms/`, converte SMD→BIN se preciso e imprime header,
 checksum, CRC32/SHA-1 (para conferir com o No-Intro). Anote no `NOTAS.md`.
 
+Todo mod leva widescreen e o critério de velocidade: a ordem de trabalho está em
+`widescreen-e-otimizacao.md`.
+
 Antes de tudo, procure uma disassembly pública do jogo
 (<https://info.sonicretro.org/Disassemblies>, GitHub). Se existir, siga o
 caminho A; senão, o B.
@@ -53,11 +56,44 @@ Cada mod tem `projetos/<jogo>/testes/` com scripts que usam o `mdtest.py`
 telas em `testes/saida/`. Ver o modelo em `projetos/_modelo/testes/`. O teste
 final de jogabilidade continua sendo no BlastEm, com gente jogando.
 
+## Entregar no Y:
+
+Vale para todo mod, a cada versão nova (pedido em teste, 24/12/2026). `C:\Roms` é o mesmo lugar que
+`a pasta de ROMs da rede`, a pasta que o aparelho de teste lê. Listar só as pastas abaixo: varrer o Y: inteiro
+leva minutos.
+
+| O quê | Onde (em `C:\Roms`) |
+|---|---|
+| ROM | `Genesis\<jogo> plus v<versão>.bin` |
+| Remap | `RetroArch\config\remaps\<núcleo>\<rom>.rmp` |
+| Opções por jogo | `RetroArch\config\<núcleo>\<rom>.opt` |
+| Save | `RetroArch\saves\<núcleo>\<rom>.srm` |
+| Savestate | `RetroArch\states\<núcleo>\<rom>.state*` (e o `.png` de cada um) |
+
+1. Copiar a ROM nova com nome novo e conferir o hash.
+2. Procurar os arquivos de **todas** as versões anteriores do mod, não só da última: o save com progresso pode
+   ter ficado para trás. Usar o mais recente que tenha progresso (um `.srm` novo pode estar vazio).
+3. Adaptar para a versão nova e gravar com o nome dela, sem sobrescrever o que já houver: o remap, se os botões
+   mudaram; o save, se o formato mudou. Se nada mudou, é cópia.
+4. Conferir no `mdtest` que o save e os savestates carregam na ROM nova. Savestate de outra ROM pode travar.
+5. Só então apagar do Y: a ROM e os arquivos das versões velhas **daquele mod**, listando os nomes exatos antes
+   (nada de curinga largo). Nunca apagar a ROM original nem arquivo de outro jogo.
+6. Save ou savestate que não deu para adaptar **não se apaga**: fica onde está e quem pede o mod é avisado.
+7. Na entrega, dizer a versão, o que foi adaptado e o que foi apagado.
+
 ## Publicar
+
+Toda publicação diz, em destaque e perto do começo, que o mod foi feito para o núcleo **Genesis Plus GX Wide** com
+**CPU Speed (overclock) em 500%**, e que essa é a configuração da experiência perfeita. As instruções de instalação
+mandam pôr 500%, não 400%. Fora disso (núcleo comum, 100%), dizer só o que foi testado. Antes de publicar, a
+velocidade cheia tem que estar medida também a 500%.
 
 ```powershell
 python ferramentas\mdtool.py bps roms\Original.bin projetos\<jogo>\build\mod.bin patches\<jogo>-v1.0.bps
 ```
+
+O vídeo que vai nos links (Reddit, GitHub, RHDN) é a vitrine do mod, feita pela skill `vitrine-mod`; o link sai do
+`video_id` em `projetos/<jogo>/video/youtube.json`.
 
 Distribuir só o `.bps`, com o README do mod dizendo a ROM base (nome No-Intro e
 CRC32).

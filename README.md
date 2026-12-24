@@ -2,7 +2,7 @@
 
 **English** | [Português](README.pt-BR.md)
 
-A mod for Zero Tolerance on the Mega Drive / Genesis, with split-screen co-op, widescreen, modern controls and enemies that keep the same pace at any CPU speed. Version 0.8 beta.
+A mod for Zero Tolerance on the Mega Drive / Genesis, with split-screen co-op, widescreen, modern controls and enemies that keep the same pace at any CPU speed. Version 0.9 beta.
 
 ![Title screen with PLUS after TOLERANCE](imagens/abertura.png)
 
@@ -21,6 +21,7 @@ This is my second mod. The first one was [Urban Strike Plus](https://github.com/
 - [How the mod was made](#how-the-mod-was-made)
 - [The tools](#the-tools)
 - [Building the mod from source](#building-the-mod-from-source)
+- [Versions](#versions)
 - [Credits and license](#credits-and-license)
 
 ## What changes
@@ -102,7 +103,7 @@ Crouched, you move at a third of your walking speed. To switch between Modern an
 
 ### Playing with 2 players
 
-On the title screen, pick **2 PLAYERS**. Player 1 picks a character first, then player 2 picks with controller 2. Whoever one of you takes disappears from the other's list.
+On the title screen, pick **2 PLAYERS**. Player 1 picks a character first, then player 2 picks with controller 2. The character your partner is using shows IN USE, and you can't pick them.
 
 - Each character starts with their own weapons, as in the original.
 - Shots don't hurt your partner, and you can walk through each other.
@@ -133,9 +134,9 @@ Claude wrote the code, through Claude Code. I decided what the game should be, p
 
 | | |
 |---|---|
-| Time | 2 days, December 11 and 12, 2026 |
-| Conversations with Claude | 11, counting the one that published it |
-| Mod code | 3,901 lines of assembly |
+| Time | 2 days, December 11 and 12, 2026, plus fixes on December 24 |
+| Conversations with Claude | 12, counting the one that published it |
+| Mod code | 3,923 lines of assembly |
 | Automated tests | 12 |
 
 ### 1. The workshop was already built
@@ -222,6 +223,13 @@ You only need this to change the code. It takes Windows and Python 3.10 or newer
    ```
 
 The game comes out at `projetos\zero-tolerance\build\mod.bin`.
+
+## Versions
+
+- **0.9**, December 24, 2026. The arrow in the OPTIONS menu sat one line below the item it marked. In co-op, your partner's character said DECEASED on the selection screen. Now it says IN USE.
+- **0.8**, December 12. The shotgun and the other hitscan weapons hit at any range in the wide view. In Steve Mode a first-floor enemy takes 5 handgun shots.
+- **0.6**, December 12. You move slower in Steve Mode, FLOOR CLEAR shows up when a floor is empty, and co-op partners see each other on every floor.
+- **0.5**, December 12. First public version.
 
 ## Credits and license
 

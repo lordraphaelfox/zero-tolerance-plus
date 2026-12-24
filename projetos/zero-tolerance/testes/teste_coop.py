@@ -394,6 +394,80 @@ def cena_selecao():
     return f"1 = personagem {p1}, 2 = {p2}, lista {lista}, itens {sorted(t1)} e {sorted(t2)} (kit de cada um)"
 
 
+def marcas(md, pad):
+    """Passa pelas 5 fichas da seleção: o que cada uma mostra ("", "IN USE", "DECEASED")."""
+    rom = open(ROM, "rb").read()
+    fonte = [rom[0xC7196 + (ord(c) - 32) * 4:][:4] for c in "IN USE"]     # tile de cima e de baixo
+    out = {}
+    for _ in range(5):
+        v, m = md.vram(), []
+        for base in (0xC000, 0xD000):       # o jogo alterna as fichas entre os dois
+            if all(v[base + lin * 128 + (16 + k) * 2:][:2] == f[2 * j:2 * j + 2]
+                   for k, f in enumerate(fonte) for j, lin in enumerate((25, 26))):
+                m.append("IN USE")
+            carimbo = sum(0x3A3 <= int.from_bytes(v[base + lin * 128 + c * 2:][:2], "big") & 0x7FF <= 0x4AF
+                          for lin in range(28) for c in range(40))
+            if carimbo:
+                assert carimbo == 270, f"carimbo pela metade ({carimbo} tiles)"
+                m.append("DECEASED")
+        out[md.r16(PERS)] = "+".join(m)
+        md.press(pad + "UP", 3, 1)
+        md.run(150)
+    return [out[i] for i in range(5)]
+
+
+def cena_em_uso():
+    """Nas 5 fichas: a do parceiro mostra IN USE e não pode ser escolhida; as mortas, DECEASED."""
+    md = novo()
+    ate_titulo(md)
+    md.run(30)
+    md.w16(SEL_MARCA, 0)
+    escolhe(md, 2)
+    md.press_until(lambda m: m.r16(SEL_MARCA) == 0xE082, "START", 3600)
+    md.run(120)
+    assert marcas(md, "") == [""] * 5, "marca na seleção do 1, com todas livres"
+    md.w16(SEL_MARCA, 0)
+    md.press("START", 3, 1)                 # o 1 fica com a 0
+    md.run_until(lambda m: m.r16(SEL_MARCA) == 0xE082, 3000)
+    md.run(120)
+    m = marcas(md, "2:")
+    assert m == ["IN USE", "", "", "", ""], f"seleção do 2: {m}"
+    while md.r16(PERS) != 0:
+        md.press("2:UP", 3, 1)
+        md.run(150)
+    md.press("2:START", 3, 1)
+    md.run(200)
+    assert list(md.read(LISTA, 5)) == [0, 1, 1, 1, 1] and md.r16(COOP) == 1 and not md.r8(JOG_XCEL), \
+        "o 2 confirmou a personagem do 1"
+    md.press("2:UP", 3, 1)
+    md.run(150)
+    entra_no_jogo(md)
+    for quem, pad in ((1, ""), (2, "2:")):
+        p1, p2, lista = personagens(md)
+        parceiro = p2 if quem == 1 else p1
+        mata(md, quem)
+        md.run(60)
+        m = marcas(md, pad)
+        lista = list(md.read(LISTA, 5))
+        quer = ["" if lista[i] else "IN USE" if i == parceiro else "DECEASED" for i in range(5)]
+        assert m == quer and quer.count("DECEASED") == quem, f"morte do {quem}: {m}, esperado {quer}"
+        confirma(md, quem)
+    md.close()
+    md = novo()                             # 1P: a morta segue com o carimbo
+    ate_titulo(md)
+    md.run(30)
+    escolhe(md, 1)
+    entra_no_jogo(md)
+    p = md.r16(PERS)
+    md.w16(SEL_MARCA, 0)
+    md.w16(0xFF0DE4, 0)
+    md.run_until(lambda m: m.r16(SEL_MARCA) == 0xE082, 3000)
+    md.run(120)
+    m = marcas(md, "")
+    assert m == ["DECEASED" if i == p else "" for i in range(5)], f"morte no 1P: {m}"
+    return "a do parceiro com IN USE e recusada, as mortas com DECEASED, no início e nas mortes; 1P igual"
+
+
 def cena_morte():
     """Morte de cada um: seleção em tela cheia, volta ao início do andar com outra personagem; o parceiro fica onde estava."""
     md = entra_coop()
@@ -828,7 +902,7 @@ def cena_municao():
 
 CENAS = {"titulo": cena_titulo, "controle2": cena_controle2, "jogador2": cena_jogador2,
          "inimigos": cena_inimigos, "fogo_amigo": cena_fogo_amigo,
-         "pausa": cena_pausa, "selecao": cena_selecao, "morte": cena_morte,
+         "pausa": cena_pausa, "selecao": cena_selecao, "em_uso": cena_em_uso, "morte": cena_morte,
          "fora": cena_fora, "elevador": cena_elevador, "andares": cena_andares, "parte": cena_parte, "ponto": cena_ponto, "aviso": cena_aviso, "ritmo": cena_ritmo,
          "vida_1p": cena_vida_1p, "vida": cena_vida, "municao": cena_municao}
 

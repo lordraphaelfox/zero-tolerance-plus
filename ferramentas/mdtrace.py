@@ -8,6 +8,10 @@ registradores?" e "qual código roda neste trecho?", sem abrir emulador.
                    [--watch FFFE12[:1][:w|r|rw]] ...     quem lê/escreve na RAM
                    [--bp 00B10[:CONDICAO]] ...           breakpoint (loga D0-D7/A0-A6/SP e segue)
                    [--max 20]                            limite de logs por bp/watch
+                   [--sr]                                watch loga também SR e o contador HV
+                   [--leitura 080000:3FFFFF:lidos.txt]   blocos de 256 bytes lidos (acumula)
+                   [--escrita FF0000:FFFFFF:escr.txt]    blocos de 16 bytes escritos (acumula)
+                   [--banco 400000:080000]               ROM com SSF2: banco fixo na janela
                    [--trace 600:602 --trace-file t.log]  trace de instruções
                    [--ram FF0000:64]                     dump no fim
                    [--cobertura cob.txt]                 PCs executados (acumula entre execuções)
@@ -57,6 +61,12 @@ local function pc() return cpu.state["CURPC"].value end
 local t0 = 0                -- nil enquanto o --ate espera; watches só contam depois
 if C.ate then t0 = nil end
 
+-- --banco: o MAME não liga o mapeador SSF2 nesta ROM; copia o banco para a janela uma vez (fica sempre mapeado)
+if C.banco then
+  local reg = manager.machine.memory.regions[":mdslot:cart:rom"]
+  for i = 0, C.banco.tam - 2, 2 do reg:write_u16(C.banco.janela + i, reg:read_u16(C.banco.origem + i)) end
+end
+
 -- watchpoints como taps de memória (não param a CPU)
 TAPS = {}
 for i, w in ipairs(C.watch) do
@@ -74,7 +84,9 @@ for i, w in ipairs(C.watch) do
       if #partes == 0 then return end
       n = n + 1
       if n <= C.max then
-        out(string.format("f%06d %s %s pc=$%06X", frame, kind, table.concat(partes, " "), pc()))
+        local extra = ""
+        if C.sr then extra = string.format(" sr=%04X hv=%04X", cpu.state["SR"].value, mem:read_u16(0xC00008)) end
+        out(string.format("f%06d %s %s pc=$%06X%s", frame, kind, table.concat(partes, " "), pc(), extra))
         if n == C.max then out(string.format("(watch $%06X: limite de %d atingido)", w.addr, C.max)) end
       end
     end
@@ -98,6 +110,27 @@ for i, m in ipairs(C.minimo) do
     end
   end
   TAPS[#TAPS+1] = mem:install_write_tap(m.ini & ~1, m.fim | 1, "min"..i, cb)
+end
+
+-- --leitura: blocos de 256 bytes lidos numa faixa (CPU, DMA e Z80 passam pelo barramento do 68000)
+-- --escrita: o mesmo para escritas (blocos de 16 bytes, para achar RAM livre)
+LEIT, ESCR = {}, {}
+if C.leitura then
+  local L = C.leitura
+  TAPS[#TAPS+1] = mem:install_read_tap(L.ini, L.fim | 1, "leit", function(off, data, mask)
+    if not t0 then return end
+    if L.se and mem:read_u16(L.se) ~= L.val then return end
+    local b = off >> 8
+    if not LEIT[b] then LEIT[b] = string.format("%d %06X", frame, pc()) end
+  end)
+end
+if C.escrita then
+  local L = C.escrita
+  TAPS[#TAPS+1] = mem:install_write_tap(L.ini, L.fim | 1, "escr", function(off, data, mask)
+    if not t0 or frame < L.q then return end
+    local b = off >> 4
+    if not ESCR[b] then ESCR[b] = string.format("%d %06X", frame, pc()) end
+  end)
 end
 
 -- breakpoints: o printf vai para o console do debugger, que é lido a cada frame
@@ -192,6 +225,16 @@ emu.register_frame_done(function()
         for k = 0, math.min(15, r.addr + r.len - 1 - a) do t[#t+1] = string.format("%02X", mem:read_u8(a + k)) end
         out(string.format("$%06X  %s", a, table.concat(t, " ")))
       end
+    end
+    if C.leitura then
+      local f = io.open(C.leitura.arq, "a")
+      for b, v in pairs(LEIT) do f:write(string.format("%06X %s\n", b << 8, v)) end
+      f:close()
+    end
+    if C.escrita then
+      local f = io.open(C.escrita.arq, "a")
+      for b, v in pairs(ESCR) do f:write(string.format("%06X %s\n", (b << 4) & 0xFFFFFF, v)) end
+      f:close()
     end
     out(string.format("fim: %d frames", frame))
     manager.machine:exit()
@@ -317,7 +360,26 @@ def montar_config(a, trace_arq: str) -> str:
     if a.trace:
         ini, _, fim = a.trace.partition(":")
         trace = f"{{ini={int(ini)}, fim={int(fim or int(ini) + 1)}, arq={lua_str(trace_arq)}}}"
-    return (f"CONFIG = {{frames={a.frames}, max={a.max}, watch={{{', '.join(watch)}}}, "
+    leitura = "nil"
+    if a.leitura:
+        ini, fim, arq = a.leitura.split(":", 2)
+        arq, _, cond = arq.partition("@")
+        se = ""
+        if cond:
+            ad, _, v = cond.partition("=")
+            se = f", se={hexa(ad)}, val={hexa(v)}"
+        leitura = f"{{ini={hexa(ini)}, fim={hexa(fim)}, arq={lua_str(str(Path(arq).resolve()))}{se}}}"
+    escrita = "nil"
+    if a.escrita:
+        ini, fim, arq = a.escrita.split(":", 2)
+        arq, _, q = arq.partition("@")
+        escrita = f"{{ini={hexa(ini)}, fim={hexa(fim)}, arq={lua_str(str(Path(arq).resolve()))}, q={int(q or 0)}}}"
+    banco = "nil"
+    if a.banco:
+        partes = [hexa(x) for x in a.banco.split(":")]
+        banco = f"{{origem={partes[0]}, janela={partes[1]}, tam={partes[2] if len(partes) > 2 else 0x80000}}}"
+    return (f"CONFIG = {{frames={a.frames}, max={a.max}, sr={'true' if a.sr else 'false'}, watch={{{', '.join(watch)}}}, leitura={leitura}, "
+            f"escrita={escrita}, banco={banco}, "
             f"bp={{{', '.join(bps)}}}, input={{{', '.join(entradas)}}}, "
             f"ram={{{', '.join(ram)}}}, trace={trace}, ate={ate}, "
             f"escreve={{{', '.join(escreve)}}}, minimo={{{', '.join(minimo)}}}}}\n")
@@ -332,6 +394,8 @@ def main(argv=None):
     p.add_argument("--watch", action="append")
     p.add_argument("--bp", action="append")
     p.add_argument("--max", type=int, default=20)
+    p.add_argument("--sr", action="store_true", help="--watch também loga o SR da CPU e o contador HV da VDP "
+                   "(máscara de interrupção de quem escreve; linha/coluna da escrita)")
     p.add_argument("--trace", help="FRAME_INICIO:FRAME_FIM")
     p.add_argument("--trace-file", default="trace.log")
     p.add_argument("--ram", action="append")
@@ -341,6 +405,15 @@ def main(argv=None):
     p.add_argument("--escreve", action="append",
                    help="ADDR=VAL[,ADDR=VAL]@QUADRO: grava na RAM (VAL de 2 dígitos = byte, 4 = palavra)")
     p.add_argument("--minimo", action="append", help="INI:FIM: menor endereço escrito na faixa")
+    p.add_argument("--leitura", help="INI:FIM:ARQ[@ADDR=VAL]: acrescenta ao ARQ os blocos de 256 bytes lidos na faixa "
+                   "(endereço, primeiro quadro e PC); CPU, DMA e Z80. Com @ADDR=VAL, só enquanto a palavra "
+                   "da RAM em ADDR valer VAL (ex.: @FF01B4=0010, só no jogo)")
+    p.add_argument("--escrita", help="INI:FIM:ARQ[@QUADRO]: acrescenta ao ARQ os blocos de 16 bytes escritos na faixa "
+                   "(endereço, primeiro quadro e PC), a partir do QUADRO (pula a limpeza do boot): achar RAM livre")
+    p.add_argument("--banco", help="BANCO:JANELA[:TAM] (hex, ex. 400000:080000): ROM com mapeador SSF2, que o MAME "
+                   "não liga sozinho; o banco fica mapeado na janela o tempo todo (escritas no mapeador não fazem nada)")
+    p.add_argument("--sistema", default="genesis", help="driver do MAME: genesis (EUA, padrão), megadrij (Japão), "
+                   "megadriv (Europa). ROM japonesa com trava de região (Alien Soldier original): megadrij")
     p.add_argument("--ate-max", type=int, default=6000, help="frames máximos esperando o --ate")
     a = p.parse_args(argv)
     if a.cobertura and not a.trace:
@@ -359,7 +432,7 @@ def main(argv=None):
     script = tmp / "mdtrace.lua"
     script.write_text(montar_config(a, trace_arq) + LUA, encoding="utf-8")
 
-    cmd = [str(MAME), "genesis", "-cart", str(rom), "-video", "none", "-sound", "none",
+    cmd = [str(MAME), a.sistema, "-cart", str(rom), "-video", "none", "-sound", "none",
            "-nothrottle", "-skip_gameinfo", "-debug", "-debugger", "none",
            "-seconds_to_run", str((a.frames + (a.ate_max if a.ate else 0)) // 50 + 30),
            "-autoboot_script", str(script),
